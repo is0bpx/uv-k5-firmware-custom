@@ -483,7 +483,6 @@ bool UART_IsCommandAvailable(void)
 	uint16_t CommandLength;
 	uint16_t DmaLength = DMA_CH0->ST & 0xFFFU;
 
-		uint16_t DmaLength = DMA_CH0->ST & 0xFFFU;
 
 	while (1)
 	{
