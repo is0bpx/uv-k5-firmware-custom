@@ -23,6 +23,7 @@
 	#include "app/fm.h"
 #endif
 #include "app/uart.h"
+#include "radio.h"
 #include "board.h"
 #include "bsp/dp32g030/dma.h"
 #include "bsp/dp32g030/gpio.h"
@@ -481,14 +482,10 @@ bool UART_IsCommandAvailable(void)
 	uint16_t CommandLength;
 	uint16_t DmaLength = DMA_CH0->ST & 0xFFFU;
 
+		uint16_t DmaLength = DMA_CH0->ST & 0xFFFU;
+
 	while (1)
 	{
-		if (gUART_WriteIndex == DmaLength)
-			return false;
-
-		while (gUART_WriteIndex != DmaLength && UART_DMA_Buffer[gUART_WriteIndex] != 0xABU)
-			gUART_WriteIndex = DMA_INDEX(gUART_WriteIndex, 1);
-
 		if (gUART_WriteIndex == DmaLength)
 			return false;
 
@@ -497,11 +494,68 @@ bool UART_IsCommandAvailable(void)
 		else
 			CommandLength = (DmaLength + sizeof(UART_DMA_Buffer)) - gUART_WriteIndex;
 
-		if (CommandLength < 8)
-			return 0;
+		// --- SUPPORTO KENWOOD CAT (FA00145800000; / FB00435250000;) PER ROTOSAT ---
+		if (UART_DMA_Buffer[gUART_WriteIndex] == 'F')
+		{
+			if (CommandLength < 14)
+				return false;
 
-		if (UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 1)] == 0xCD)
-			break;
+			uint8_t tipo_vfo = UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 1)];
+			uint8_t terminatore = UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 13)];
+
+			if ((tipo_vfo == 'A' || tipo_vfo == 'B') && terminatore == ';')
+			{
+				uint32_t freq_hz = 0;
+				bool cifre_ok = true;
+				for (uint8_t k = 0; k < 11; k++)
+				{
+					uint8_t ch = UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 2 + k)];
+					if (ch >= '0' && ch <= '9')
+						freq_hz = (freq_hz * 10U) + (uint32_t)(ch - '0');
+					else
+					{
+						cifre_ok = false;
+						break;
+					}
+				}
+
+				for (uint8_t k = 0; k < 14; k++)
+				{
+					UART_DMA_Buffer[gUART_WriteIndex] = 0;
+					gUART_WriteIndex = DMA_INDEX(gUART_WriteIndex, 1);
+				}
+
+				if (cifre_ok && freq_hz >= 18000000U && freq_hz <= 1300000000U)
+				{
+					uint32_t freq_10hz = freq_hz / 10U;
+					uint8_t vfo_idx = (tipo_vfo == 'A') ? gEeprom.TX_VFO : (gEeprom.TX_VFO ^ 1U);
+					gEeprom.VfoInfo[vfo_idx].freq_config_RX.Frequency = freq_10hz;
+					gEeprom.VfoInfo[vfo_idx].pRX = &gEeprom.VfoInfo[vfo_idx].freq_config_RX;
+					if (gEeprom.VfoInfo[vfo_idx].TX_OFFSET_FREQUENCY_DIRECTION == TX_OFFSET_FREQUENCY_DIRECTION_OFF)
+					{
+						gEeprom.VfoInfo[vfo_idx].freq_config_TX.Frequency = freq_10hz;
+						gEeprom.VfoInfo[vfo_idx].pTX = &gEeprom.VfoInfo[vfo_idx].freq_config_TX;
+					}
+					if (vfo_idx == gEeprom.TX_VFO)
+					{
+						RADIO_ConfigureChannel(0, VFO_CONFIGURE_RELOAD);
+						RADIO_SetupRegisters(true);
+					}
+					gUpdateDisplay = true;
+				}
+				continue;
+			}
+		}
+		// -------------------------------------------------------------------------
+
+		if (UART_DMA_Buffer[gUART_WriteIndex] == 0xABU)
+		{
+			if (CommandLength < 8)
+				return false;
+
+			if (UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 1)] == 0xCDU)
+				break;
+		}
 
 		gUART_WriteIndex = DMA_INDEX(gUART_WriteIndex, 1);
 	}
