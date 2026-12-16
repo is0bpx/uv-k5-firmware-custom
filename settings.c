@@ -240,7 +240,7 @@ void SETTINGS_InitEEPROM(void)
 	gSetting_350EN             = true;
 	gSetting_ScrambleEnable    = (Data[6] < 2) ? Data[6] : true;
 
-	#endif
+
 	#ifdef ENABLE_AM_FIX
 		gSetting_AM_fix        = !!(Data[7] & (1u << 5));
 	#endif
