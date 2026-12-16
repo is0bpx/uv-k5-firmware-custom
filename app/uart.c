@@ -495,7 +495,7 @@ bool UART_IsCommandAvailable(void)
 		else
 			CommandLength = (DmaLength + sizeof(UART_DMA_Buffer)) - gUART_WriteIndex;
 
-	    // --- SUPPORTO KENWOOD CAT (FA=VFO A RX, FB=VFO B TX + CAMBIO BANDA AUTO) ---
+	    // --- SUPPORTO KENWOOD CAT (FA=VFO A RX, FB=VFO B TX + CROSS-BAND NATIVO) ---
 		if (UART_DMA_Buffer[gUART_WriteIndex] == 'F')
 		{
 			if (CommandLength < 14)
@@ -529,67 +529,49 @@ bool UART_IsCommandAvailable(void)
 				if (cifre_ok && freq_hz >= 18000000U && freq_hz <= 1300000000U)
 				{
 					uint32_t freq_10hz = freq_hz / 10U;
+					uint8_t banda_nuova = FREQUENCY_GetBand(freq_10hz);
 					gSetting_F_LOCK = F_LOCK_ALL;
 
-					if (tipo_vfo == 'A')
-					{
-						// FA -> Imposta RX + Banda corretta su VFO A (riga superiore)
-						gEeprom.VfoInfo[0].Band = FREQUENCY_GetBand(freq_10hz);
-						gEeprom.VfoInfo[0].freq_config_RX.Frequency = freq_10hz;
-						gEeprom.VfoInfo[0].pRX = &gEeprom.VfoInfo[0].freq_config_RX;
-						if (gEeprom.VfoInfo[0].TX_OFFSET_FREQUENCY_DIRECTION == TX_OFFSET_FREQUENCY_DIRECTION_OFF)
-						{
-							gEeprom.VfoInfo[0].freq_config_TX.Frequency = freq_10hz;
-							gEeprom.VfoInfo[0].pTX = &gEeprom.VfoInfo[0].freq_config_TX;
-						}
-						if (gEeprom.TX_VFO == 0)
-						{
-							BK4819_SetFrequency(freq_10hz);
-							RADIO_ConfigureChannel(0, VFO_CONFIGURE_RELOAD);
-							RADIO_SetupRegisters(true);
-						}
-					}
-					else
-					{
-						// FB -> Imposta TX + Banda corretta su VFO B (riga inferiore) + Split su VFO A
-						gEeprom.VfoInfo[1].Band = FREQUENCY_GetBand(freq_10hz);
-						gEeprom.VfoInfo[1].freq_config_RX.Frequency = freq_10hz;
-						gEeprom.VfoInfo[1].pRX = &gEeprom.VfoInfo[1].freq_config_RX;
-						gEeprom.VfoInfo[1].freq_config_TX.Frequency = freq_10hz;
-						gEeprom.VfoInfo[1].pTX = &gEeprom.VfoInfo[1].freq_config_TX;
+					uint8_t idx = (tipo_vfo == 'A') ? 0U : 1U;
+					gEeprom.VfoInfo[idx].Band = banda_nuova;
+					gEeprom.VfoInfo[idx].TX_OFFSET_FREQUENCY_DIRECTION = TX_OFFSET_FREQUENCY_DIRECTION_OFF;
+					gEeprom.VfoInfo[idx].TX_OFFSET_FREQUENCY = 0;
+					gEeprom.VfoInfo[idx].freq_config_RX.Frequency = freq_10hz;
+					gEeprom.VfoInfo[idx].freq_config_RX.Band = banda_nuova;
+					gEeprom.VfoInfo[idx].freq_config_TX.Frequency = freq_10hz;
+					gEeprom.VfoInfo[idx].freq_config_TX.Band = banda_nuova;
+					gEeprom.VfoInfo[idx].pRX = &gEeprom.VfoInfo[idx].freq_config_RX;
+					gEeprom.VfoInfo[idx].pTX = &gEeprom.VfoInfo[idx].freq_config_TX;
 
-						gEeprom.VfoInfo[0].freq_config_TX.Frequency = freq_10hz;
-						gEeprom.VfoInfo[0].pTX = &gEeprom.VfoInfo[0].freq_config_TX;
+					RADIO_ConfigureChannel(idx, VFO_CONFIGURE_RELOAD);
+
+					if (tipo_vfo == 'B')
+					{
 						uint32_t rx_a = gEeprom.VfoInfo[0].freq_config_RX.Frequency;
-						if (freq_10hz == rx_a)
+						if (freq_10hz != rx_a)
 						{
-							gEeprom.VfoInfo[0].TX_OFFSET_FREQUENCY_DIRECTION = TX_OFFSET_FREQUENCY_DIRECTION_OFF;
-							gEeprom.VfoInfo[0].TX_OFFSET_FREQUENCY = 0;
-						}
-						else if (freq_10hz > rx_a)
-						{
-							gEeprom.VfoInfo[0].TX_OFFSET_FREQUENCY_DIRECTION = TX_OFFSET_FREQUENCY_DIRECTION_ADD;
-							gEeprom.VfoInfo[0].TX_OFFSET_FREQUENCY = freq_10hz - rx_a;
+							gEeprom.TX_VFO = 0;
+							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_CHAN_A;
 						}
 						else
 						{
-							gEeprom.VfoInfo[0].TX_OFFSET_FREQUENCY_DIRECTION = TX_OFFSET_FREQUENCY_DIRECTION_SUB;
-							gEeprom.VfoInfo[0].TX_OFFSET_FREQUENCY = rx_a - freq_10hz;
+							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_OFF;
 						}
-
-						if (gEeprom.TX_VFO == 1)
-						{
-							BK4819_SetFrequency(freq_10hz);
-							RADIO_ConfigureChannel(1, VFO_CONFIGURE_RELOAD);
-							RADIO_SetupRegisters(true);
-						}
+						RADIO_SetupRegisters(true);
 					}
+					else if (gEeprom.TX_VFO == 0)
+					{
+						BK4819_SetFrequency(freq_10hz);
+						RADIO_SetupRegisters(true);
+					}
+
 					gUpdateDisplay = true;
 				}
 				continue;
 			}
 		}
 		// -------------------------------------------------------------------------
+
 
 		if (UART_DMA_Buffer[gUART_WriteIndex] == 0xABU)
 		{
