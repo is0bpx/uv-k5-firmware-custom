@@ -230,7 +230,7 @@ void SETTINGS_InitEEPROM(void)
 
     // 0F40..0F47
 	EEPROM_ReadBuffer(0x0F40, Data, 8);
-	gSetting_F_LOCK            = F_LOCK_ALL;
+	gSetting_F_LOCK            = F_LOCK_NONE;
 	gSetting_350TX             = true;
 #ifdef ENABLE_DTMF_CALLING
 	gSetting_KILLED            = false;
