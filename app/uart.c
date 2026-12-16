@@ -535,9 +535,7 @@ bool UART_IsCommandAvailable(void)
 					gEeprom.VfoInfo[idx].TX_OFFSET_FREQUENCY_DIRECTION = TX_OFFSET_FREQUENCY_DIRECTION_OFF;
 					gEeprom.VfoInfo[idx].TX_OFFSET_FREQUENCY = 0;
 					gEeprom.VfoInfo[idx].freq_config_RX.Frequency = freq_10hz;
-					gEeprom.VfoInfo[idx].freq_config_RX.Band = banda_nuova;
 					gEeprom.VfoInfo[idx].freq_config_TX.Frequency = freq_10hz;
-					gEeprom.VfoInfo[idx].freq_config_TX.Band = banda_nuova;
 					gEeprom.VfoInfo[idx].pRX = &gEeprom.VfoInfo[idx].freq_config_RX;
 					gEeprom.VfoInfo[idx].pTX = &gEeprom.VfoInfo[idx].freq_config_TX;
 
