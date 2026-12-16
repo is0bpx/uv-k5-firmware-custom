@@ -574,22 +574,24 @@ bool UART_IsCommandAvailable(void)
 						uint32_t rx_a = gEeprom.VfoInfo[0].freq_config_RX.Frequency;
 						if (freq_10hz != rx_a)
 						{
-							gEeprom.TX_VFO = 0;
+							gEeprom.DUAL_WATCH = DUAL_WATCH_OFF;
 							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_CHAN_B;
 						}
 						else
 						{
 							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_OFF;
 						}
+						RADIO_SelectVfos();
 						RADIO_SetupRegisters(true);
 					}
-					else if (gEeprom.TX_VFO == 0)
+					else
 					{
-						BK4819_SetFrequency(freq_10hz);
+						RADIO_SelectVfos();
 						RADIO_SetupRegisters(true);
 					}
 
 					gUpdateDisplay = true;
+
 				}
 				continue;
 			}
