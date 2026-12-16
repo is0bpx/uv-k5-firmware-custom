@@ -558,7 +558,8 @@ bool UART_IsCommandAvailable(void)
 					uint8_t banda_nuova = FREQUENCY_GetBand(freq_10hz);
 					gSetting_F_LOCK = F_LOCK_NONE;
 
-					uint8_t idx = (tipo_vfo == 'A') ? 0U : 1U;
+					// FA (RX) -> VFO B (idx = 1, in basso) | FB (TX) -> VFO A (idx = 0, in alto con PTT)
+					uint8_t idx = (tipo_vfo == 'A') ? 1U : 0U;
 					gEeprom.VfoInfo[idx].Band = banda_nuova;
 					gEeprom.VfoInfo[idx].TX_OFFSET_FREQUENCY_DIRECTION = TX_OFFSET_FREQUENCY_DIRECTION_OFF;
 					gEeprom.VfoInfo[idx].TX_OFFSET_FREQUENCY = 0;
@@ -571,26 +572,23 @@ bool UART_IsCommandAvailable(void)
 
 					if (tipo_vfo == 'B')
 					{
-						uint32_t rx_a = gEeprom.VfoInfo[0].freq_config_RX.Frequency;
-						if (freq_10hz != rx_a)
+						uint32_t rx_b = gEeprom.VfoInfo[1].freq_config_RX.Frequency;
+						if (freq_10hz != rx_b)
 						{
+							gEeprom.TX_VFO = 0;
 							gEeprom.DUAL_WATCH = DUAL_WATCH_OFF;
-							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_CHAN_B;
+							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_CHAN_A;
 						}
 						else
 						{
 							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_OFF;
 						}
-						RADIO_SelectVfos();
-						RADIO_SetupRegisters(true);
-					}
-					else
-					{
-						RADIO_SelectVfos();
-						RADIO_SetupRegisters(true);
 					}
 
+					RADIO_SelectVfos();
+					RADIO_SetupRegisters(true);
 					gUpdateDisplay = true;
+
 
 				}
 				continue;
