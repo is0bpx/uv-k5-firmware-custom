@@ -474,6 +474,24 @@ static void CMD_0602_WriteBK4819Reg(const uint8_t *pBuffer)
 	BK4819_WriteRegister(cmd->reg, cmd->value);
 }
 #endif
+bool UART_IsCommandAvailable(void)
+{
+	uint16_t Index;
+	uint16_t TailIndex;
+	uint16_t Size;
+	uint16_t CRC;
+	uint16_t CommandLength;
+	uint16_t DmaLength = DMA_CH0->ST & 0xFFFU;
+
+	while (1)
+	{
+		if (gUART_WriteIndex == DmaLength)
+			return false;
+
+		if (gUART_WriteIndex < DmaLength)
+			CommandLength = DmaLength - gUART_WriteIndex;
+		else
+			CommandLength = (DmaLength + sizeof(UART_DMA_Buffer)) - gUART_WriteIndex;
 
 		// --- SUPPORTO KENWOOD CAT (FA=VFO A RX, FB=VFO B TX + CROSS-BAND NATIVO) ---
 		if (UART_DMA_Buffer[gUART_WriteIndex] == 'F')
