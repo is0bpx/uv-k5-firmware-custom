@@ -539,7 +539,7 @@ bool UART_IsCommandAvailable(void)
 					gEeprom.VfoInfo[idx].pRX = &gEeprom.VfoInfo[idx].freq_config_RX;
 					gEeprom.VfoInfo[idx].pTX = &gEeprom.VfoInfo[idx].freq_config_TX;
 
-					RADIO_ConfigureChannel(idx, VFO_CONFIGURE_RELOAD);
+					RADIO_ConfigureSquelchAndOutputPower(&gEeprom.VfoInfo[idx]);
 
 					if (tipo_vfo == 'B')
 					{
@@ -562,6 +562,7 @@ bool UART_IsCommandAvailable(void)
 					}
 
 					gUpdateDisplay = true;
+
 				}
 				continue;
 			}
