@@ -493,7 +493,35 @@ bool UART_IsCommandAvailable(void)
 		else
 			CommandLength = (DmaLength + sizeof(UART_DMA_Buffer)) - gUART_WriteIndex;
 
-		// --- SUPPORTO KENWOOD CAT (FA=VFO A RX, FB=VFO B TX + CROSS-BAND NATIVO) ---
+	    // --- SUPPORTO KENWOOD CAT (FA=VFO A RX, FB=VFO B TX + CROSS_BAND_CHAN_B + MDx;) ---
+		if (UART_DMA_Buffer[gUART_WriteIndex] == 'M' && CommandLength >= 4)
+		{
+			if (UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 1)] == 'D' &&
+			    UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 3)] == ';')
+			{
+				uint8_t md = UART_DMA_Buffer[DMA_INDEX(gUART_WriteIndex, 2)];
+				for (uint8_t k = 0; k < 4; k++)
+				{
+					UART_DMA_Buffer[gUART_WriteIndex] = 0;
+					gUART_WriteIndex = DMA_INDEX(gUART_WriteIndex, 1);
+				}
+
+				ModulationMode_t mod_nuova = MODULATION_FM;
+				if (md == '5')
+					mod_nuova = MODULATION_AM;
+				else if (md == '1' || md == '2' || md == '3' || md == '7')
+					mod_nuova = MODULATION_USB;
+
+				gEeprom.VfoInfo[0].Modulation = mod_nuova;
+				gEeprom.VfoInfo[1].Modulation = mod_nuova;
+				RADIO_ConfigureSquelchAndOutputPower(&gEeprom.VfoInfo[0]);
+				RADIO_ConfigureSquelchAndOutputPower(&gEeprom.VfoInfo[1]);
+				RADIO_SetupRegisters(true);
+				gUpdateDisplay = true;
+				continue;
+			}
+		}
+
 		if (UART_DMA_Buffer[gUART_WriteIndex] == 'F')
 		{
 			if (CommandLength < 14)
@@ -547,7 +575,7 @@ bool UART_IsCommandAvailable(void)
 						if (freq_10hz != rx_a)
 						{
 							gEeprom.TX_VFO = 0;
-							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_CHAN_A;
+							gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_CHAN_B;
 						}
 						else
 						{
@@ -562,7 +590,6 @@ bool UART_IsCommandAvailable(void)
 					}
 
 					gUpdateDisplay = true;
-
 				}
 				continue;
 			}
