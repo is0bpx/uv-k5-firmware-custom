@@ -114,10 +114,8 @@ void Main(void)
 
 	const BOOT_Mode_t  BootMode = BOOT_GetMode();
 
-	if (BootMode == BOOT_MODE_F_LOCK)
-	{
-		gF_LOCK = true;            // flag to say include the hidden menu items
-	}
+    gF_LOCK = true;            // include sempre le voci del menu esteso all'avvio
+
 
 	// count the number of menu items
 	gMenuListCount = 0;
